@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sales Invoice Generator Pro — Secure Login & Billing Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    @media print {
+      body * { visibility: hidden; }
+      #invoice-preview-card, #invoice-preview-card * { visibility: visible; }
+      #invoice-preview-card {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 24px !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col">
+
+  <!-- ================= AUTHENTICATION GATEKEEPER ================= -->
+  <div id="auth-container" class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-8 shadow-2xl space-y-6">
+      
+      <!-- App Brand Logo -->
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 bg-indigo-600 rounded-xl mx-auto flex items-center justify-center font-bold text-lg text-white shadow-lg shadow-indigo-500/30">
+          SI
+        </div>
+        <h2 class="text-xl font-bold tracking-tight text-white">Sales Invoice Pro</h2>
+        <p class="text-xs text-slate-400">Secure Cloud Billing & Accounts Receivable Engine</p>
+      </div>
+
+      <!-- Auth Tabs -->
+      <div class="flex rounded-lg bg-slate-800 p-1 border border-slate-700/60">
+        <button id="tab-login" onclick="switchAuthMode('login')" class="flex-1 py-2 text-xs font-semibold rounded-md bg-indigo-600 text-white shadow transition">
+          Sign In
+        </button>
+        <button id="tab-register" onclick="switchAuthMode('register')" class="flex-1 py-2 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition">
+          Create Account
+        </button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="form-login" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="text-xs font-medium text-slate-400 block mb-1.5">Work Email</label>
+          <input type="email" id="login-email" required placeholder="finance@company.com" class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-400 block mb-1.5">Password</label>
+          <input type="password" id="login-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 font-semibold rounded-lg text-sm transition shadow-lg shadow-indigo-600/20 text-white">
+          Access Workspace
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="form-register" onsubmit="handleRegister(event)" class="space-y-4 hidden">
+        <div>
+          <label class="text-xs font-medium text-slate-400 block mb-1.5">Company / Organization Name</label>
+          <input type="text" id="reg-company" required placeholder="Apex Global LLC" class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-400 block mb-1.5">Work Email</label>
+          <input type="email" id="reg-email" required placeholder="admin@apex.com" class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-400 block mb-1.5">Password</label>
+          <input type="password" id="reg-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 font-semibold rounded-lg text-sm transition shadow-lg shadow-emerald-600/20 text-white">
+          Register & Setup Organization
+        </button>
+      </form>
+
+      <!-- Demo Quick Access -->
+      <div class="pt-4 border-t border-slate-800 text-center">
+        <p class="text-xs text-slate-400 mb-2">Want to evaluate instantly?</p>
+        <button onclick="fillDemoCredentials()" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium underline underline-offset-4">
+          Load Demo Admin Credentials
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= MAIN APP WORKSPACE (Hidden until login) ================= -->
+  <div id="main-app-container" class="hidden flex-1 flex flex-col bg-slate-50 text-slate-800">
+
+    <!-- Top Navigation Bar -->
+    <header class="no-print sticky top-0 z-30 bg-white border-b border-slate-200 px-6 py-3.5 flex flex-wrap justify-between items-center shadow-sm gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold text-sm shadow-sm">
+          SI
+        </div>
+        <div>
+          <h1 id="app-company-title" class="font-bold text-base text-slate-900 leading-tight">Sales Invoice Generator</h1>
+          <p class="text-xs text-slate-500">Connected as <span id="current-user-email" class="font-semibold text-slate-700"></span></p>
+        </div>
+        <span id="status-badge" class="ml-2 text-xs bg-amber-50 text-amber-700 px-2.5 py-1 rounded-full font-semibold border border-amber-200">
+          DRAFT
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <select id="status-selector" onchange="updateStatus(this.value)" class="text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="DRAFT">Status: Draft</option>
+          <option value="SENT">Status: Sent</option>
+          <option value="PAID">Status: Paid</option>
+          <option value="OVERDUE">Status: Overdue</option>
+        </select>
+        <button onclick="saveInvoiceToLedger()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 transition">
+          Save to Ledger
+        </button>
+        <button onclick="exportJSON()" class="px-3.5 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 transition">
+          Export JSON
+        </button>
+        <button onclick="window.print()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-xs font-semibold hover:bg-indigo-700 transition shadow-sm">
+          Generate / Print PDF
+        </button>
+        <button onclick="handleLogout()" class="px-3 py-2 border border-red-200 bg-red-50 text-red-700 rounded-lg text-xs font-semibold hover:bg-red-100 transition">
+          Sign Out
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Workspace Grid -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-6 grid grid-cols-12 gap-8">
+
+      <!-- Left Column: 6-Step Workflow Input Form -->
+      <section class="no-print col-span-12 lg:col-span-7 space-y-6">
+
+        <!-- Step 1: Header & Identification -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+            <h2 class="text-xs font-bold tracking-wider text-indigo-600 uppercase">
+              1. Header & Identification Details
+            </h2>
+            <span class="text-[11px] text-slate-400">Unique Tax & Legal ID</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+            <div>
+              <label class="text-xs font-medium text-slate-600 block mb-1">Invoice Number</label>
+              <input id="inv-number" type="text" value="INV-2026-0042" oninput="renderPreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-md text-xs font-mono" />
+            </div>
+            <div>
+              <label class="text-xs font-medium text-slate-600 block mb-1">Issue Date</label>
+              <input id="inv-issue-date" type="date" value="2026-10-20" oninput="renderPreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-md text-xs" />
+            </div>
+            <div>
+              <label class="text-xs font-medium text-slate-600 block mb-1">Due Date</label>
+              <input id="inv-due-date" type="date" value="2026-11-19" oninput="renderPreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-md text-xs" />
+            </div>
+            <div>
+              <label class="text-xs font-medium text-slate-600 block mb-1">PO Number (Opt)</label>
+              <input id="inv-po" type="text" value="PO-99412" oninput="renderPreview()" class="w-full px-3 py-1.5 border border-slate-300 rounded-md text-xs font-mono" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div class="space-y-2 bg-slate-50 p-3.5 rounded-lg border border-slate-200/70">
+              <span class="text-xs font-semibold text-slate-600 block">Seller Details</span>
+              <input id="seller-name" type="text" value="Apex Cloud Solutions Pvt. Ltd." placeholder="Seller Legal Name" oninput="renderPreview()" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs" />
+              <input id="seller-tax" type="text" value="GSTIN: 29AABCA1234F1Z5" placeholder="GSTIN / VAT / EIN" oninput="renderPreview()" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono" />
+              <input id="seller-address" type="text" value="402 Tech Park, Bengaluru, KA 560001" placeholder="Billing Address" oninput="renderPreview()" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs" />
+              <input id="seller-email" type="email" value="finance@apexcloud.io" placeholder="Seller Email" oninput="renderPreview()" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs" />
+            </div>
+
+            <div class="space-y-2 bg-slate-50 p-3.5 rounded-lg border border-slate-200/70">
+              <span class="text-xs font-semibold text-slate-600 block">Buyer / Client Details</span>
+              <input id="client-name" type="text" value="Horizon Retail Corp" placeholder="Client Business Name" oninput="renderPreview()" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs" />
+              <input id="client-tax" type="text" value="GSTIN: 27AAACH7409R1ZP" placeholder="Client Tax ID" oninput="renderPreview()" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono" />
+              <input id="client-address" type="text" value="88 Nariman Point, Mumbai, MH 400021" placeholder="Client Billing Address" oninput="renderPreview()" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs" />
+              <input id="client-email" type="email" value="accounts@horizonretail.com" placeholder="Client Email" oninput="renderPreview()" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Itemized Line Items -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+            <h2 class="text-xs font-bold tracking-wider text-indigo-600 uppercase">
+              2. Itemized Line Items & Pricing
+            </h2>
+            <button onclick="addItem()" class="text-xs bg-indigo-50 text-indigo-700 font-semibold px-3 py-1 rounded-md hover:bg-indigo-100 transition">
+              + Add Line Item
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="pb-2">Product / Service Description</th>
+                  <th class="pb-2 w-20">Qty</th>
+                  <th class="pb-2 w-28">Unit Price</th>
+                  <th class="pb-2 w-28 text-right">Line Total</th>
+                  <th class="pb-2 w-10"></th>
+                </tr>
+              </thead>
+              <tbody id="line-items-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Step 3 & 4: Adjustments & Payment Terms -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+            <h2 class="text-xs font-bold tracking-wider text-indigo-600 uppercase">
+              3 & 4. Taxes, Discounts & Settlement Details
+            </h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+            <div>
+              <label class="text-xs font-medium text-slate-600 block mb-1">Currency</label>
+              <select id="currency-sym" onchange="renderPreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-md text-xs bg-white">
+                <option value="$">USD ($)</option>
+                <option value="₹">INR (₹)</option>
+                <option value="€">EUR (€)</option>
+                <option value="£">GBP (£)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-medium text-slate-600 block mb-1">Trade Discount (%)</label>
+              <input id="discount-rate" type="number" min="0" max="100" value="5" oninput="renderPreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-md text-xs" />
+            </div>
+            <div>
+              <label class="text-xs font-medium text-slate-600 block mb-1">Tax / GST / VAT (%)</label>
+              <input id="tax-rate" type="number" min="0" max="100" value="18" oninput="renderPreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-md text-xs" />
+            </div>
+            <div>
+              <label class="text-xs font-medium text-slate-600 block mb-1">Shipping / Handling</label>
+              <input id="shipping-fee" type="number" min="0" value="50" oninput="renderPreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-md text-xs" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+            <div>
+              <label class="text-xs font-medium text-slate-600 block mb-1">Banking / Wire / UPI Details</label>
+              <textarea id="bank-details" rows="2" oninput="renderPreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-md text-xs font-mono">Bank: HDFC Bank | A/C: 50200049182711 | IFSC: HDFC0000124 | SWIFT: HDFCINBB</textarea>
+            </div>
+            <div>
+              <label class="text-xs font-medium text-slate-600 block mb-1">Payment Terms & Late Fee Policy</label>
+              <textarea id="payment-terms" rows="2" oninput="renderPreview()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-md text-xs">Net 30 Days. A late fee of 1.5% per month applies to overdue balances.</textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 6: Accounts Receivable Ledger History -->
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-2.5">
+            <h2 class="text-xs font-bold tracking-wider text-indigo-600 uppercase">
+              6. Accounts Receivable (A/R) Ledger
+            </h2>
+            <span class="text-[11px] text-slate-400">Synced to User Session</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-200 text-slate-500">
+                  <th class="pb-2">Invoice #</th>
+                  <th class="pb-2">Client</th>
+                  <th class="pb-2">Due Date</th>
+                  <th class="pb-2">Status</th>
+                  <th class="pb-2 text-right">Grand Total</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Right Column: Live Print-Ready A4 Invoice Preview -->
+      <section class="col-span-12 lg:col-span-5">
+        <div id="invoice-preview-card" class="sticky top-20 bg-white border border-slate-200 rounded-xl p-8 shadow-lg min-h-[720px] flex flex-col justify-between">
+          <div>
+            <!-- Top Header -->
+            <div class="flex justify-between items-start border-b border-slate-200 pb-5">
+              <div>
+                <h2 id="prev-seller-name" class="text-lg font-bold text-slate-900"></h2>
+                <p id="prev-seller-tax" class="text-xs font-mono text-indigo-600 font-medium mt-0.5"></p>
+                <p id="prev-seller-address" class="text-xs text-slate-500 mt-0.5"></p>
+                <p id="prev-seller-email" class="text-xs text-slate-500"></p>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] font-bold uppercase tracking-widest text-indigo-600 block">Tax Invoice</span>
+                <p id="prev-inv-number" class="text-base font-mono font-bold text-slate-900 mt-0.5"></p>
+                <span id="prev-status" class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">DRAFT</span>
+              </div>
+            </div>
+
+            <!-- Billed To & Dates -->
+            <div class="grid grid-cols-2 gap-4 py-4 border-b border-slate-100 text-xs">
+              <div>
+                <span class="text-[11px] font-semibold uppercase text-slate-400">Billed To</span>
+                <p id="prev-client-name" class="font-bold text-slate-800 mt-1"></p>
+                <p id="prev-client-tax" class="font-mono text-[11px] text-slate-600"></p>
+                <p id="prev-client-address" class="text-slate-500 mt-0.5"></p>
+                <p id="prev-client-email" class="text-slate-500"></p>
+              </div>
+              <div class="text-right space-y-1">
+                <p><span class="text-slate-400">Issue Date:</span> <strong id="prev-issue-date" class="text-slate-700"></strong></p>
+                <p><span class="text-slate-400">Due Date:</span> <strong id="prev-due-date" class="text-slate-700"></strong></p>
+                <p><span class="text-slate-400">PO Ref:</span> <span id="prev-po" class="font-mono text-slate-700"></span></p>
+              </div>
+            </div>
+
+            <!-- Line Items Table -->
+            <table class="w-full text-xs text-left my-4">
+              <thead>
+                <tr class="border-b border-slate-200 text-[11px] text-slate-400 uppercase">
+                  <th class="pb-2">Description</th>
+                  <th class="pb-2 text-center">Qty</th>
+                  <th class="pb-2 text-right">Unit</th>
+                  <th class="pb-2 text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody id="prev-items-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <!-- Totals & Footer -->
+          <div class="border-t border-slate-200 pt-4 space-y-2 text-xs">
+            <div class="flex justify-between text-slate-600">
+              <span>Subtotal</span>
+              <span id="prev-subtotal" class="font-mono font-medium"></span>
+            </div>
+            <div class="flex justify-between text-emerald-600">
+              <span>Discount (<span id="prev-discount-rate"></span>%)</span>
+              <span id="prev-discount-amt" class="font-mono"></span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Tax / GST (<span id="prev-tax-rate"></span>%)</span>
+              <span id="prev-tax-amt" class="font-mono"></span>
+            </div>
+            <div class="flex justify-between text-slate-600">
+              <span>Shipping & Handling</span>
+              <span id="prev-shipping" class="font-mono"></span>
+            </div>
+            <div class="flex justify-between text-base font-bold text-slate-900 border-t border-slate-200 pt-2.5">
+              <span>Grand Total</span>
+              <span id="prev-grand-total" class="font-mono text-indigo-600"></span>
+            </div>
+
+            <div class="pt-4 mt-3 border-t border-slate-100 space-y-1.5 text-[11px] text-slate-500">
+              <div>
+                <strong class="text-slate-700">Settlement / Wire Instructions:</strong>
+                <p id="prev-bank" class="font-mono text-[10px] mt-0.5"></p>
+              </div>
+              <div>
+                <strong class="text-slate-700">Terms & Policy:</strong>
+                <p id="prev-terms" class="mt-0.5"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- JavaScript Application Logic -->
+  <script>
+    // Authentication State
+    let currentUser = localStorage.getItem('si_logged_user') || null;
+
+    function switchAuthMode(mode) {
+      const loginTab = document.getElementById('tab-login');
+      const regTab = document.getElementById('tab-register');
+      const loginForm = document.getElementById('form-login');
+      const regForm = document.getElementById('form-register');
+
+      if (mode === 'login') {
+        loginTab.className = 'flex-1 py-2 text-xs font-semibold rounded-md bg-indigo-600 text-white shadow transition';
+        regTab.className = 'flex-1 py-2 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition';
+        loginForm.classList.remove('hidden');
+        regForm.classList.add('hidden');
+      } else {
+        regTab.className = 'flex-1 py-2 text-xs font-semibold rounded-md bg-emerald-600 text-white shadow transition';
+        loginTab.className = 'flex-1 py-2 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition';
+        regForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+      }
+    }
+
+    function fillDemoCredentials() {
+      document.getElementById('login-email').value = 'admin@apexcloud.io';
+      document.getElementById('login-password').value = 'demo1234';
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value;
+      currentUser = email;
+      localStorage.setItem('si_logged_user', email);
+      checkAuthState();
+    }
+
+    function handleRegister(e) {
+      e.preventDefault();
+      const email = document.getElementById('reg-email').value;
+      const company = document.getElementById('reg-company').value;
+      currentUser = email;
+      localStorage.setItem('si_logged_user', email);
+      document.getElementById('seller-name').value = company;
+      checkAuthState();
+    }
+
+    function handleLogout() {
+      localStorage.removeItem('si_logged_user');
+      currentUser = null;
+      checkAuthState();
+    }
+
+    function checkAuthState() {
+      const authContainer = document.getElementById('auth-container');
+      const mainApp = document.getElementById('main-app-container');
+      if (currentUser) {
+        authContainer.classList.add('hidden');
+        mainApp.classList.remove('hidden');
+        document.getElementById('current-user-email').textContent = currentUser;
+        renderPreview();
+      } else {
+        authContainer.classList.remove('hidden');
+        mainApp.classList.add('hidden');
+      }
+    }
+
+    // Invoice App Logic
+    let lineItems = [
+      { id: 1, description: 'Enterprise Cloud Infrastructure Setup', qty: 1, price: 1500 },
+      { id: 2, description: 'REST API & Webhook Integration (Hours)', qty: 12, price: 85 },
+      { id: 3, description: 'Automated PDF & Tax Compliance Module', qty: 1, price: 480 }
+    ];
+
+    let ledger = [
+      { invNumber: 'INV-2026-0041', client: 'Global Logistics Ltd', dueDate: '2026-10-15', status: 'PAID', total: '$2,840.00' }
+    ];
+
+    function renderLineItemInputs() {
+      const tbody = document.getElementById('line-items-body');
+      const sym = document.getElementById('currency-sym').value;
+      tbody.innerHTML = '';
+
+      lineItems.forEach((item, index) => {
+        const lineTotal = (item.qty * item.price).toFixed(2);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 pr-2">
+            <input type="text" value="${item.description}" oninput="updateItem(${index}, 'description', this.value)" class="w-full px-2.5 py-1 border border-slate-200 rounded text-xs" />
+          </td>
+          <td class="py-2 pr-2">
+            <input type="number" min="1" value="${item.qty}" oninput="updateItem(${index}, 'qty', parseFloat(this.value)||0)" class="w-full px-2 py-1 border border-slate-200 rounded text-xs" />
+          </td>
+          <td class="py-2 pr-2">
+            <input type="number" min="0" step="0.01" value="${item.price}" oninput="updateItem(${index}, 'price', parseFloat(this.value)||0)" class="w-full px-2 py-1 border border-slate-200 rounded text-xs" />
+          </td>
+          <td class="py-2 text-right font-mono font-medium text-slate-700">
+            ${sym}${lineTotal}
+          </td>
+          <td class="py-2 text-right">
+            <button onclick="removeItem(${index})" class="text-slate-400 hover:text-red-600 font-bold px-1.5">×</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateItem(index, field, value) {
+      lineItems[index][field] = value;
+      renderPreview();
+    }
+
+    function addItem() {
+      lineItems.push({ id: Date.now(), description: 'New Service Item', qty: 1, price: 100 });
+      renderPreview();
+    }
+
+    function removeItem(index) {
+      if (lineItems.length > 1) {
+        lineItems.splice(index, 1);
+        renderPreview();
+      }
+    }
+
+    function updateStatus(status) {
+      const badge = document.getElementById('status-badge');
+      const prevStatus = document.getElementById('prev-status');
+      badge.textContent = status;
+      prevStatus.textContent = status;
+    }
+
+    function calculateTotals() {
+      const subtotal = lineItems.reduce((sum, item) => sum + (item.qty * item.price), 0);
+      const discountRate = parseFloat(document.getElementById('discount-rate').value) || 0;
+      const taxRate = parseFloat(document.getElementById('tax-rate').value) || 0;
+      const shipping = parseFloat(document.getElementById('shipping-fee').value) || 0;
+
+      const discountAmount = subtotal * (discountRate / 100);
+      const taxable = subtotal - discountAmount;
+      const taxAmount = taxable * (taxRate / 100);
+      const grandTotal = taxable + taxAmount + shipping;
+
+      return { subtotal, discountRate, discountAmount, taxRate, taxAmount, shipping, grandTotal };
+    }
+
+    function renderPreview() {
+      renderLineItemInputs();
+      const sym = document.getElementById('currency-sym').value;
+      const totals = calculateTotals();
+
+      document.getElementById('prev-inv-number').textContent = document.getElementById('inv-number').value;
+      document.getElementById('prev-issue-date').textContent = document.getElementById('inv-issue-date').value;
+      document.getElementById('prev-due-date').textContent = document.getElementById('inv-due-date').value;
+      document.getElementById('prev-po').textContent = document.getElementById('inv-po').value || '—';
+
+      document.getElementById('prev-seller-name').textContent = document.getElementById('seller-name').value;
+      document.getElementById('prev-seller-tax').textContent = document.getElementById('seller-tax').value;
+      document.getElementById('prev-seller-address').textContent = document.getElementById('seller-address').value;
+      document.getElementById('prev-seller-email').textContent = document.getElementById('seller-email').value;
+
+      document.getElementById('prev-client-name').textContent = document.getElementById('client-name').value;
+      document.getElementById('prev-client-tax').textContent = document.getElementById('client-tax').value;
+      document.getElementById('prev-client-address').textContent = document.getElementById('client-address').value;
+      document.getElementById('prev-client-email').textContent = document.getElementById('client-email').value;
+
+      const prevItems = document.getElementById('prev-items-body');
+      prevItems.innerHTML = '';
+      lineItems.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 font-medium text-slate-800">${item.description}</td>
+          <td class="py-2 text-center text-slate-600">${item.qty}</td>
+          <td class="py-2 text-right font-mono text-slate-600">${sym}${item.price.toFixed(2)}</td>
+          <td class="py-2 text-right font-mono font-semibold text-slate-800">${sym}${(item.qty * item.price).toFixed(2)}</td>
+        `;
+        prevItems.appendChild(tr);
+      });
+
+      document.getElementById('prev-subtotal').textContent = `${sym}${totals.subtotal.toFixed(2)}`;
+      document.getElementById('prev-discount-rate').textContent = totals.discountRate;
+      document.getElementById('prev-discount-amt').textContent = `-${sym}${totals.discountAmount.toFixed(2)}`;
+      document.getElementById('prev-tax-rate').textContent = totals.taxRate;
+      document.getElementById('prev-tax-amt').textContent = `${sym}${totals.taxAmount.toFixed(2)}`;
+      document.getElementById('prev-shipping').textContent = `${sym}${totals.shipping.toFixed(2)}`;
+      document.getElementById('prev-grand-total').textContent = `${sym}${totals.grandTotal.toFixed(2)}`;
+
+      document.getElementById('prev-bank').textContent = document.getElementById('bank-details').value;
+      document.getElementById('prev-terms').textContent = document.getElementById('payment-terms').value;
+
+      renderLedger();
+    }
+
+    function saveInvoiceToLedger() {
+      const sym = document.getElementById('currency-sym').value;
+      const totals = calculateTotals();
+      const invNumber = document.getElementById('inv-number').value;
+      const client = document.getElementById('client-name').value;
+      const dueDate = document.getElementById('inv-due-date').value;
+      const status = document.getElementById('status-selector').value;
+
+      ledger.unshift({
+        invNumber,
+        client,
+        dueDate,
+        status,
+        total: `${sym}${totals.grandTotal.toFixed(2)}`
+      });
+      renderLedger();
+    }
+
+    function renderLedger() {
+      const tbody = document.getElementById('ledger-body');
+      tbody.innerHTML = '';
+      ledger.forEach(entry => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 font-mono font-semibold text-indigo-600">${entry.invNumber}</td>
+          <td class="py-2 font-medium text-slate-800">${entry.client}</td>
+          <td class="py-2 text-slate-500">${entry.dueDate}</td>
+          <td class="py-2"><span class="px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-700">${entry.status}</span></td>
+          <td class="py-2 text-right font-mono font-bold text-slate-800">${entry.total}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function exportJSON() {
+      const totals = calculateTotals();
+      const payload = {
+        invoice_number: document.getElementById('inv-number').value,
+        issue_date: document.getElementById('inv-issue-date').value,
+        due_date: document.getElementById('inv-due-date').value,
+        status: document.getElementById('status-selector').value,
+        seller: {
+          name: document.getElementById('seller-name').value,
+          tax_id: document.getElementById('seller-tax').value,
+          address: document.getElementById('seller-address').value,
+          email: document.getElementById('seller-email').value
+        },
+        client: {
+          name: document.getElementById('client-name').value,
+          tax_id: document.getElementById('client-tax').value,
+          address: document.getElementById('client-address').value,
+          email: document.getElementById('client-email').value
+        },
+        items: lineItems,
+        totals
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${payload.invoice_number}.json`;
+      a.click();
+    }
+
+    // Initialize session check on load
+    checkAuthState();
+  </script>
+</body>
+</html>
